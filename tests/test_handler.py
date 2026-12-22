@@ -1,5 +1,4 @@
 """Handler tests: BOM HTTP calls and S3 are faked, so nothing leaves the machine."""
-import base64
 from io import BytesIO
 
 import pytest
@@ -35,9 +34,6 @@ class FakeS3:
 
     def head_object(self, Bucket, Key):
         return {'Metadata': self._get(Bucket, Key)['Metadata']}
-
-    def get_object(self, Bucket, Key):
-        return {'Body': BytesIO(self._get(Bucket, Key)['Body'])}
 
     def put_object(self, Bucket, Key, **kwargs):
         assert Bucket == BUCKET
@@ -132,34 +128,4 @@ def test_refresh_raises_when_bom_page_has_no_frames(fake_s3, bom):
 
     with pytest.raises(handler.RadarUnavailable):
         handler.refresh({}, None)
-    assert fake_s3.puts == 0
-
-
-def test_main_serves_from_cache_without_calling_bom(fake_s3, bom):
-    fake_s3.objects[handler.CACHE_KEY] = {'Body': b'GIF89a-cached', 'Metadata': {}}
-
-    response = handler.main({}, None)
-
-    assert bom.calls == []
-    assert response['statusCode'] == 200
-    assert response['isBase64Encoded'] is True
-    assert response['headers']['Content-Type'] == 'image/gif'
-    assert base64.b64decode(response['body']) == b'GIF89a-cached'
-
-
-def test_main_builds_and_caches_when_cache_is_empty(fake_s3, bom):
-    response = handler.main({}, None)
-
-    assert response['statusCode'] == 200
-    assert base64.b64decode(response['body']) == fake_s3.objects[handler.CACHE_KEY]['Body']
-    assert fake_s3.objects[handler.CACHE_KEY]['Metadata'] == {handler.LATEST_FRAME_META: FRAMES[-1]}
-
-
-def test_main_returns_500_when_cache_empty_and_bom_has_no_frames(fake_s3, bom):
-    bom.page = '<html></html>'
-
-    response = handler.main({}, None)
-
-    assert response['statusCode'] == 500
-    assert response['headers']['Content-Type'] == 'application/json'
     assert fake_s3.puts == 0

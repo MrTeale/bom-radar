@@ -11,8 +11,6 @@ The GIF is built ahead of time and cached, so a request never waits on BOM.
 
 1. A scheduled Lambda (`handler.refresh`) runs every 5 minutes. It reads the BOM loop page and, if a new radar frame has been published, composites the frames into a GIF and writes it to S3. If nothing has changed it exits without downloading any images.
 2. CloudFront serves the GIF from S3 with a short `Cache-Control` (`max-age=60`).
-3. The original API Gateway endpoint (`handler.main`) still works. It returns the cached GIF from S3 and only builds one itself if the cache is empty.
-
 If BOM is slow or unavailable, the last good GIF keeps being served.
 
 ## Built With
@@ -22,7 +20,6 @@ If BOM is slow or unavailable, the last good GIF keeps being served.
 * [Amazon EventBridge](https://aws.amazon.com/eventbridge/)
 * [Amazon S3](https://aws.amazon.com/s3/)
 * [Amazon CloudFront](https://aws.amazon.com/cloudfront/)
-* [AWS API Gateway](https://aws.amazon.com/api-gateway/)
 
 
 ## Installation

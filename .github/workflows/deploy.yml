@@ -42,10 +42,10 @@ jobs:
       - name: Deploy SAM application
         run: sam deploy --no-confirm-changeset --no-fail-on-empty-changeset
 
-      - name: Output API endpoint
+      - name: Output CloudFront domain
         run: |
           echo "Deployment complete!"
           aws cloudformation describe-stacks \
             --stack-name bom-radar \
-            --query 'Stacks[0].Outputs[?OutputKey==`BomRadarApi`].OutputValue' \
+            --query 'Stacks[0].Outputs[?OutputKey==`CacheDistributionDomain`].OutputValue' \
             --output text

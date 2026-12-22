@@ -19,7 +19,7 @@ Conditions:
 
 Globals:
   Function:
-    Timeout: 30
+    Timeout: 120
     MemorySize: 512
     Runtime: python3.12
     Environment:
@@ -37,43 +37,12 @@ Resources:
       Handler: handler.refresh
       Description: Fetches and processes BOM radar images into an animated GIF cached in S3
       Role: !GetAtt BomRadarFunctionRole.Arn
-      Timeout: 120
       Events:
         RefreshSchedule:
           Type: Schedule
           Properties:
             Schedule: rate(5 minutes)
             Description: Refresh the cached BOM radar GIF
-
-  BomRadarFunction:
-    Type: AWS::Serverless::Function
-    Properties:
-      FunctionName: bom-radar-prod-main
-      CodeUri: ./
-      Handler: handler.main
-      Description: Serves the cached BOM radar GIF
-      Role: !GetAtt BomRadarFunctionRole.Arn
-      Events:
-        GetRadar:
-          Type: Api
-          Properties:
-            RestApiId: !Ref BomRadarApi
-            Path: /
-            Method: GET
-
-  BomRadarApi:
-    Type: AWS::Serverless::Api
-    Properties:
-      Name: bom-radar-prod
-      StageName: prod
-      BinaryMediaTypes:
-        - '*/*'
-        - 'image/gif'
-        - 'image/*'
-      Cors:
-        AllowOrigin: "'*'"
-        AllowHeaders: "'Content-Type,X-Amz-Date,Authorization,X-Api-Key,X-Amz-Security-Token'"
-        AllowMethods: "'GET,OPTIONS'"
 
   BomRadarFunctionRole:
     Type: AWS::IAM::Role
@@ -181,21 +150,15 @@ Resources:
           ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-c4c02393f86c
 
 Outputs:
-  BomRadarApi:
-    Description: API Gateway endpoint URL
-    Value: !Sub 'https://${BomRadarApi}.execute-api.${AWS::Region}.amazonaws.com/prod/'
-  BomRadarFunction:
-    Description: BOM Radar Lambda Function ARN
-    Value: !GetAtt BomRadarFunction.Arn
-  BomRadarRefreshFunction:
-    Description: BOM Radar scheduled refresh Lambda Function ARN
-    Value: !GetAtt BomRadarRefreshFunction.Arn
-  CacheBucket:
-    Description: S3 bucket holding the cached radar GIF
-    Value: !Ref CacheBucket
   CacheDistributionDomain:
     Description: CloudFront domain serving the cached radar GIF
     Value: !GetAtt CacheDistribution.DomainName
+  CacheBucket:
+    Description: S3 bucket holding the cached radar GIF
+    Value: !Ref CacheBucket
+  BomRadarRefreshFunction:
+    Description: BOM Radar scheduled refresh Lambda Function ARN
+    Value: !GetAtt BomRadarRefreshFunction.Arn
   BomRadarFunctionRole:
     Description: IAM Role ARN for Lambda Function
     Value: !GetAtt BomRadarFunctionRole.Arn

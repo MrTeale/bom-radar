@@ -1,5 +1,3 @@
-import base64
-import json
 import logging
 import os
 import re
@@ -140,17 +138,6 @@ def cached_latest_frame():
     return head.get('Metadata', {}).get(LATEST_FRAME_META)
 
 
-def read_cache():
-    """Cached GIF bytes, or None if nothing is cached."""
-    try:
-        cached = s3.get_object(Bucket=CACHE_BUCKET, Key=CACHE_KEY)
-    except ClientError as error:
-        if _is_missing(error):
-            return None
-        raise
-    return cached['Body'].read()
-
-
 def write_cache(gif, latest_frame):
     s3.put_object(
         Bucket=CACHE_BUCKET,
@@ -177,63 +164,8 @@ def refresh(event, context):
     return {"updated": True, "latest_frame": latest_frame}
 
 
-def send_gif(gif):
-    return {
-        "statusCode": 200,
-        "body": base64.b64encode(gif).decode('utf-8'),
-        "headers": {
-            "Content-Type": "image/gif",
-            "Cache-Control": CACHE_CONTROL,
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Headers": "Content-Type",
-            "Access-Control-Allow-Methods": "GET, OPTIONS"
-        },
-        "isBase64Encoded": True
-    }
-
-
-def send_error(message):
-    return {
-        "statusCode": 500,
-        "body": json.dumps({"error": message}),
-        "headers": {
-            "Content-Type": "application/json",
-            "Cache-Control": "no-store",
-            "Access-Control-Allow-Origin": "*"
-        }
-    }
-
-
-def main(event, context):
-    """API Gateway entry point: serve the cached GIF, building it only if the cache is empty."""
-    gif = None
-
-    if CACHE_BUCKET:
-        try:
-            gif = read_cache()
-        except ClientError as error:
-            logger.warning(f"Could not read cache, generating instead: {error}")
-
-    if gif is None:
-        try:
-            gif_links = get_frame_links()
-            gif = build_gif(gif_links)
-        except RadarUnavailable as error:
-            return send_error(str(error))
-        except (requests.RequestException, OSError) as error:
-            logger.error(f"Failed to build radar GIF: {error!r}")
-            return send_error("No radar images could be processed")
-
-        if CACHE_BUCKET:
-            try:
-                write_cache(gif, gif_links[-1])
-            except ClientError as error:
-                logger.warning(f"Could not write cache: {error}")
-
-    return send_gif(gif)
-
-
 if __name__ == "__main__":
+    # Local run: build the GIF from BOM and write it next to this file.
     logging.basicConfig(level=logging.INFO)
-    response = main({}, None)
-    print(response["statusCode"], response["headers"])
+    with open('radar.gif', 'wb') as output:
+        output.write(build_gif(get_frame_links()))
