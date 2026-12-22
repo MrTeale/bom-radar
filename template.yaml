@@ -6,7 +6,16 @@ Parameters:
   DomainName:
     Type: String
     Default: radar.lachlanteale.com
-    Description: Custom domain name for the API
+    Description: Custom domain name for the radar
+  CertificateArn:
+    Type: String
+    Default: ''
+    Description: >-
+      ACM certificate ARN (us-east-1) for DomainName. Leave empty to deploy the
+      CloudFront distribution without the custom domain attached.
+
+Conditions:
+  UseCustomDomain: !Not [!Equals [!Ref CertificateArn, '']]
 
 Globals:
   Function:
@@ -16,15 +25,33 @@ Globals:
     Environment:
       Variables:
         LOG_LEVEL: INFO
+        CACHE_BUCKET: !Ref CacheBucket
 
 Resources:
+  # Scheduled: rebuilds the GIF in S3 whenever BOM publishes a new radar frame
+  BomRadarRefreshFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      FunctionName: bom-radar-prod-refresh
+      CodeUri: ./
+      Handler: handler.refresh
+      Description: Fetches and processes BOM radar images into an animated GIF cached in S3
+      Role: !GetAtt BomRadarFunctionRole.Arn
+      Timeout: 120
+      Events:
+        RefreshSchedule:
+          Type: Schedule
+          Properties:
+            Schedule: rate(5 minutes)
+            Description: Refresh the cached BOM radar GIF
+
   BomRadarFunction:
     Type: AWS::Serverless::Function
     Properties:
       FunctionName: bom-radar-prod-main
       CodeUri: ./
       Handler: handler.main
-      Description: Fetches and processes BOM radar images into animated GIF
+      Description: Serves the cached BOM radar GIF
       Role: !GetAtt BomRadarFunctionRole.Arn
       Events:
         GetRadar:
@@ -72,6 +99,86 @@ Resources:
                   - logs:CreateLogStream
                   - logs:PutLogEvents
                 Resource: !Sub 'arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/*:*:*'
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                Resource: !Sub '${CacheBucket.Arn}/*'
+              - Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource: !GetAtt CacheBucket.Arn
+
+  # Holds the generated GIF. Private: only CloudFront can read it.
+  CacheBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  CacheBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref CacheBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: cloudfront.amazonaws.com
+            Action: s3:GetObject
+            Resource: !Sub '${CacheBucket.Arn}/*'
+            Condition:
+              StringEquals:
+                AWS:SourceArn: !Sub 'arn:aws:cloudfront::${AWS::AccountId}:distribution/${CacheDistribution}'
+
+  CacheOriginAccessControl:
+    Type: AWS::CloudFront::OriginAccessControl
+    Properties:
+      OriginAccessControlConfig:
+        Name: !Sub '${AWS::StackName}-cache'
+        OriginAccessControlOriginType: s3
+        SigningBehavior: always
+        SigningProtocol: sigv4
+
+  # Serves the cached GIF at the root path
+  CacheDistribution:
+    Type: AWS::CloudFront::Distribution
+    Properties:
+      DistributionConfig:
+        Enabled: true
+        Comment: !Sub '${AWS::StackName} cached radar GIF'
+        DefaultRootObject: radar.gif
+        HttpVersion: http2and3
+        Aliases: !If
+          - UseCustomDomain
+          - - !Ref DomainName
+          - !Ref AWS::NoValue
+        ViewerCertificate: !If
+          - UseCustomDomain
+          - AcmCertificateArn: !Ref CertificateArn
+            SslSupportMethod: sni-only
+            MinimumProtocolVersion: TLSv1.2_2021
+          - CloudFrontDefaultCertificate: true
+        Origins:
+          - Id: cache-bucket
+            DomainName: !GetAtt CacheBucket.RegionalDomainName
+            OriginAccessControlId: !GetAtt CacheOriginAccessControl.Id
+            S3OriginConfig:
+              OriginAccessIdentity: ''
+        DefaultCacheBehavior:
+          TargetOriginId: cache-bucket
+          ViewerProtocolPolicy: redirect-to-https
+          AllowedMethods:
+            - GET
+            - HEAD
+          # Managed policy "CachingOptimized": honours the Cache-Control set on the S3 object
+          CachePolicyId: 658327ea-f89d-4fab-a63d-7e88639e58f6
+          # Managed policy "SimpleCORS": Access-Control-Allow-Origin: *
+          ResponseHeadersPolicyId: 60669652-455b-4ae9-85a4-c4c02393f86c
 
 Outputs:
   BomRadarApi:
@@ -80,6 +187,15 @@ Outputs:
   BomRadarFunction:
     Description: BOM Radar Lambda Function ARN
     Value: !GetAtt BomRadarFunction.Arn
+  BomRadarRefreshFunction:
+    Description: BOM Radar scheduled refresh Lambda Function ARN
+    Value: !GetAtt BomRadarRefreshFunction.Arn
+  CacheBucket:
+    Description: S3 bucket holding the cached radar GIF
+    Value: !Ref CacheBucket
+  CacheDistributionDomain:
+    Description: CloudFront domain serving the cached radar GIF
+    Value: !GetAtt CacheDistribution.DomainName
   BomRadarFunctionRole:
     Description: IAM Role ARN for Lambda Function
     Value: !GetAtt BomRadarFunctionRole.Arn
