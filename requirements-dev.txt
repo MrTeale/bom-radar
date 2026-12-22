@@ -1,0 +1,5 @@
+# Local development / test dependencies (runtime deps live in requirements.txt;
+# boto3 is provided by the Lambda runtime)
+-r requirements.txt
+boto3
+pytest==8.3.4
