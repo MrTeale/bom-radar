@@ -52,16 +52,15 @@ sam deploy
 
 The stack outputs include `CacheDistributionDomain`, the CloudFront domain serving the cached GIF.
 
-### Pointing the custom domain at CloudFront
+### Custom domain
 
-By default the CloudFront distribution is created without a custom domain, and `radar.lachlanteale.com` keeps pointing at API Gateway. To move the domain to CloudFront:
+`radar.lachlanteale.com` is attached to the CloudFront distribution through the `CertificateArn` parameter in `samconfig.toml` (an ACM certificate in `us-east-1`). Deploying without it creates the distribution with no custom domain.
 
-1. Request an ACM certificate for `radar.lachlanteale.com` in `us-east-1` and validate it.
-2. Remove the existing API Gateway custom domain for `radar.lachlanteale.com`. An edge-optimised API Gateway domain holds the name on its own CloudFront distribution, and a name can only be attached to one distribution at a time.
-3. Deploy with the certificate: add `CertificateArn=<arn>` to `parameter_overrides` in `samconfig.toml`.
-4. Point the DNS record for `radar.lachlanteale.com` at the `CacheDistributionDomain` output.
+To attach a domain to a new distribution:
 
-The domain is unavailable between steps 2 and 4.
+1. Deploy once without `CertificateArn` and note the `CacheDistributionDomain` output.
+2. Point the DNS record for the domain at that output. CloudFront refuses to attach a name whose DNS still points at another distribution.
+3. Deploy again with `CertificateArn` set.
 
 ## Contributing
 
