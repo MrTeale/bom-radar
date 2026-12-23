@@ -9,7 +9,7 @@ s3_prefix = "bom-radar"
 region = "us-east-1"
 confirm_changeset = false
 capabilities = "CAPABILITY_IAM CAPABILITY_NAMED_IAM"
-parameter_overrides = "DomainName=\"radar.lachlanteale.com\" CertificateArn=\"arn:aws:acm:us-east-1:940015095749:certificate/07f643b1-b4f0-47c7-9326-8a9981dd6097\""
+parameter_overrides = "DomainName=\"radar.ljt.ai\" CertificateArn=\"arn:aws:acm:us-east-1:940015095749:certificate/61e774c1-e515-4fa7-8abd-f6dd3c185c46\""
 image_repositories = []
 
 [default.build]

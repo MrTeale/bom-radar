@@ -5,7 +5,7 @@ Description: BOM Radar - Weather radar image generator
 Parameters:
   DomainName:
     Type: String
-    Default: radar.lachlanteale.com
+    Default: radar.ljt.ai
     Description: Custom domain name for the radar
   CertificateArn:
     Type: String

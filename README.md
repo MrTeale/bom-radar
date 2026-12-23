@@ -3,7 +3,7 @@
 [![MIT License][license-shield]][license-url]
 [![LinkedIn][linkedin-shield]][linkedin-url]
 
-BOM-Radar serves an animated GIF of the Australian Bureau of Meteorology (BOM)'s Radar for my current location (Brisbane, Australia) at [radar.lachlanteale.com](https://radar.lachlanteale.com).
+BOM-Radar serves an animated GIF of the Australian Bureau of Meteorology (BOM)'s Radar for my current location (Brisbane, Australia) at [radar.ljt.ai](https://radar.ljt.ai).
 
 ## How It Works
 
@@ -51,7 +51,7 @@ The stack outputs include `CacheDistributionDomain`, the CloudFront domain servi
 
 ### Custom domain
 
-`radar.lachlanteale.com` is attached to the CloudFront distribution through the `CertificateArn` parameter in `samconfig.toml` (an ACM certificate in `us-east-1`). Deploying without it creates the distribution with no custom domain.
+`radar.ljt.ai` is attached to the CloudFront distribution through the `CertificateArn` parameter in `samconfig.toml` (an ACM certificate in `us-east-1`). Deploying without it creates the distribution with no custom domain.
 
 To attach a domain to a new distribution:
 
